@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CastLink - Anlık Ekran Yansıtma</title>
+    <!-- PeerJS (Gerçek P2P Bağlantı) ve QR Kütüphanesi -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg: #090d16;
+            --card: #121826;
+            --border: #1e293b;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 32px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .logo {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #60a5fa, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 14px;
+            margin-bottom: 28px;
+        }
+
+        .role-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .role-btn {
+            background: #1a2234;
+            border: 2px solid var(--border);
+            border-radius: 18px;
+            padding: 24px 16px;
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .role-btn:hover {
+            border-color: var(--primary);
+            background: #1e293b;
+            transform: translateY(-2px);
+        }
+
+        .role-icon {
+            font-size: 36px;
+        }
+
+        .role-title {
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .role-desc {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.4;
+        }
+
+        .panel {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .code-box {
+            background: #090d16;
+            border: 2px dashed var(--primary);
+            border-radius: 16px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .code-label {
+            font-size: 12px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+
+        .code-value {
+            font-size: 40px;
+            font-weight: 900;
+            letter-spacing: 8px;
+            color: #60a5fa;
+            font-family: monospace;
+        }
+
+        #qrcode {
+            display: flex;
+            justify-content: center;
+            margin: 16px auto;
+            padding: 12px;
+            background: white;
+            border-radius: 12px;
+            width: fit-content;
+        }
+
+        input.code-input {
+            width: 100%;
+            background: #090d16;
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            color: white;
+            font-size: 28px;
+            font-weight: 800;
+            text-align: center;
+            letter-spacing: 8px;
+            outline: none;
+            margin: 16px 0;
+            font-family: monospace;
+        }
+
+        input.code-input:focus {
+            border-color: var(--primary);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 8px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--muted);
+            font-size: 14px;
+            margin-top: 14px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+            padding: 8px 14px;
+            border-radius: 99px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #60a5fa;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Tam Ekran Video Alanı (Paylaşılan Ekran) */
+        .video-wrapper {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transform: translateZ(0); /* GPU Hızlandırma */
+        }
+
+        .video-controls {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            display: flex;
+            gap: 10px;
+            z-index: 1000;
+            opacity: 0.3;
+            transition: opacity 0.3s;
+        }
+
+        .video-controls:hover {
+            opacity: 1;
+        }
+
+        .mini-btn {
+            background: rgba(15, 23, 42, 0.85);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 10px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            backdrop-filter: blur(8px);
+        }
+
+        .quality-select {
+            width: 100%;
+            background: #090d16;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 12px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="mainCard">
+        <div class="logo">CastLink P2P</div>
+        <p class="subtitle">Gecikmesiz, doğrudan tarayıcıdan tarayıcıya ekran yansıtma</p>
+
+        <!-- 1. ROL SEÇİM EKRANI -->
+        <div id="roleSelectView">
+            <div class="role-grid">
+                <button class="role-btn" onclick="startAsSender()">
+                    <span class="role-icon">📤</span>
+                    <span class="role-title">Ekran Paylaş</span>
+                    <span class="role-desc">Bu cihazın ekranını başka bir ekrana yansıt</span>
+                </button>
+                <button class="role-btn" onclick="startAsReceiver()">
+                    <span class="role-icon">📺</span>
+                    <span class="role-title">Ekranı Al (TV)</span>
+                    <span class="role-desc">Paylaşılan ekranı bu cihazda izle</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. PAYLAŞAN EKRANI (SENDER) -->
+        <div id="senderView" class="panel">
+            <div class="status-badge">
+                <span class="dot"></span>
+                <span id="senderStatus">Bağlantı Kodu Hazır</span>
+            </div>
+
+            <div class="code-box">
+                <div class="code-label">Alıcı Cihaza Bu Kodu Girin</div>
+                <div class="code-value" id="generatedCode">----</div>
+                <div id="qrcode"></div>
+            </div>
+
+            <select id="qualityMode" class="quality-select">
+                <option value="smooth">⚡ Ultra Akıcı Mod (720p 60FPS - En Az Kasma)</option>
+                <option value="hd">💎 Yüksek Kalite Mod (1080p 30FPS)</option>
+            </select>
+
+            <button class="btn btn-primary" id="shareBtn" onclick="beginScreenCapture()">Ekranı Seç ve Yansıt</button>
+            <button class="btn btn-danger" id="stopBtn" style="display:none;" onclick="location.reload()">Yansıtmayı Durdur</button>
+            <button class="btn btn-ghost" onclick="location.reload()">← Geri Dön</button>
+        </div>
+
+        <!-- 3. PAYLAŞILAN EKRANI ALAN (RECEIVER / TV) -->
+        <div id="receiverView" class="panel">
+            <div class="status-badge">
+                <span class="dot"></span>
+                <span id="receiverStatus">Bağlantı Bekleniyor</span>
+            </div>
+
+            <p style="color: var(--muted); font-size: 14px; margin-top: 8px;">
+                Paylaşan cihazdaki 4 haneli kodu girin:
+            </p>
+
+            <input type="tel" maxlength="4" class="code-input" id="codeInput" placeholder="0000" autocomplete="off">
+
+            <button class="btn btn-primary" onclick="connectToSender()">Ekrana Bağlan</button>
+            <button class="btn btn-ghost" onclick="location.reload()">← Geri Dön</button>
+        </div>
+    </div>
+
+    <!-- CANLI EKRAN İZLEME ALANI -->
