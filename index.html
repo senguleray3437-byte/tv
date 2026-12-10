@@ -1,354 +1,551 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CastLink - Anlık Ekran Yansıtma</title>
-    <!-- PeerJS (Gerçek P2P Bağlantı) ve QR Kütüphanesi -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <style>
-        :root {
-            --bg: #090d16;
-            --card: #121826;
-            --border: #1e293b;
-            --primary: #3b82f6;
-            --primary-hover: #2563eb;
-            --success: #10b981;
-            --danger: #ef4444;
-            --text: #f8fafc;
-            --muted: #94a3b8;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseCast — Düşük Gecikmeli Ekran Yansıtma</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: rgba(15, 23, 42, 0.85);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-        body {
-            background-color: var(--bg);
-            color: var(--text);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            overflow-x: hidden;
-        }
+    body {
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 40%),
+        radial-gradient(circle at 80% 85%, rgba(99, 102, 241, 0.14), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
 
-        .container {
-            width: 100%;
-            max-width: 480px;
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 24px;
-            padding: 32px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-            text-align: center;
-            transition: all 0.3s ease;
-        }
+    .app {
+      width: 100%;
+      max-width: 820px;
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.55);
+    }
 
-        .logo {
-            font-size: 26px;
-            font-weight: 800;
-            letter-spacing: -0.5px;
-            margin-bottom: 8px;
-            background: linear-gradient(135deg, #60a5fa, #a855f7);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
 
-        .subtitle {
-            color: var(--muted);
-            font-size: 14px;
-            margin-bottom: 28px;
-        }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
 
-        .role-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
-        }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--warn);
+      box-shadow: 0 0 12px var(--warn);
+    }
 
-        .role-btn {
-            background: #1a2234;
-            border: 2px solid var(--border);
-            border-radius: 18px;
-            padding: 24px 16px;
-            color: var(--text);
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-        }
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
 
-        .role-btn:hover {
-            border-color: var(--primary);
-            background: #1e293b;
-            transform: translateY(-2px);
-        }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
 
-        .role-icon {
-            font-size: 36px;
-        }
+    .choice {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      text-align: left;
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
 
-        .role-title {
-            font-weight: 700;
-            font-size: 16px;
-        }
+    .choice:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: rgba(30, 41, 59, 0.85);
+    }
 
-        .role-desc {
-            font-size: 12px;
-            color: var(--muted);
-            line-height: 1.4;
-        }
+    .choice h2 {
+      font-size: 1.15rem;
+      margin-bottom: 6px;
+    }
 
-        .panel {
-            display: none;
-            animation: fadeIn 0.3s ease;
-        }
+    .choice p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
 
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+    .panel { display: none; }
+    .panel.active { display: block; }
 
-        .code-box {
-            background: #090d16;
-            border: 2px dashed var(--primary);
-            border-radius: 16px;
-            padding: 20px;
-            margin: 20px 0;
-        }
+    .code-box {
+      background: rgba(2, 6, 23, 0.75);
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      margin: 16px 0;
+    }
 
-        .code-label {
-            font-size: 12px;
-            color: var(--muted);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 6px;
-        }
+    .code-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
 
-        .code-value {
-            font-size: 40px;
-            font-weight: 900;
-            letter-spacing: 8px;
-            color: #60a5fa;
-            font-family: monospace;
-        }
+    .code-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
 
-        #qrcode {
-            display: flex;
-            justify-content: center;
-            margin: 16px auto;
-            padding: 12px;
-            background: white;
-            border-radius: 12px;
-            width: fit-content;
-        }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 12px;
+    }
 
-        input.code-input {
-            width: 100%;
-            background: #090d16;
-            border: 2px solid var(--border);
-            border-radius: 14px;
-            padding: 16px;
-            color: white;
-            font-size: 28px;
-            font-weight: 800;
-            text-align: center;
-            letter-spacing: 8px;
-            outline: none;
-            margin: 16px 0;
-            font-family: monospace;
-        }
+    input, select {
+      background: rgba(2, 6, 23, 0.8);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 1rem;
+      outline: none;
+    }
 
-        input.code-input:focus {
-            border-color: var(--primary);
-        }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
 
-        .btn {
-            width: 100%;
-            padding: 16px;
-            border: none;
-            border-radius: 14px;
-            font-size: 16px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: 0.2s;
-            margin-top: 8px;
-        }
+    input.code-input {
+      letter-spacing: 0.2em;
+      font-weight: 700;
+      text-align: center;
+      width: 190px;
+      text-transform: uppercase;
+    }
 
-        .btn-primary {
-            background: var(--primary);
-            color: white;
-        }
+    button.btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #04101f;
+      font-weight: 700;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
 
-        .btn-primary:hover {
-            background: var(--primary-hover);
-        }
+    button.btn:hover { opacity: 0.94; transform: translateY(-1px); }
 
-        .btn-danger {
-            background: var(--danger);
-            color: white;
-        }
+    button.ghost {
+      background: rgba(30, 41, 59, 0.8);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+      padding: 11px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
 
-        .btn-ghost {
-            background: transparent;
-            color: var(--muted);
-            font-size: 14px;
-            margin-top: 14px;
-        }
+    button.ghost:hover { border-color: var(--muted); }
 
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(59, 130, 246, 0.15);
-            color: #60a5fa;
-            padding: 8px 14px;
-            border-radius: 99px;
-            font-size: 13px;
-            font-weight: 600;
-            margin-bottom: 12px;
-        }
+    .stage {
+      margin-top: 18px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-        .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #60a5fa;
-            animation: pulse 1.5s infinite;
-        }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #020617;
+    }
 
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
-        }
+    .placeholder {
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-align: center;
+      padding: 16px;
+    }
 
-        /* Tam Ekran Video Alanı (Paylaşılan Ekran) */
-        .video-wrapper {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: #000;
-            z-index: 999;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-
-        video {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            transform: translateZ(0); /* GPU Hızlandırma */
-        }
-
-        .video-controls {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            display: flex;
-            gap: 10px;
-            z-index: 1000;
-            opacity: 0.3;
-            transition: opacity 0.3s;
-        }
-
-        .video-controls:hover {
-            opacity: 1;
-        }
-
-        .mini-btn {
-            background: rgba(15, 23, 42, 0.85);
-            color: white;
-            border: 1px solid rgba(255,255,255,0.2);
-            padding: 10px 16px;
-            border-radius: 10px;
-            cursor: pointer;
-            font-weight: 600;
-            backdrop-filter: blur(8px);
-        }
-
-        .quality-select {
-            width: 100%;
-            background: #090d16;
-            color: var(--text);
-            border: 1px solid var(--border);
-            padding: 12px;
-            border-radius: 12px;
-            margin-bottom: 12px;
-            font-size: 14px;
-        }
-    </style>
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+  </style>
 </head>
 <body>
-
-    <div class="container" id="mainCard">
-        <div class="logo">CastLink P2P</div>
-        <p class="subtitle">Gecikmesiz, doğrudan tarayıcıdan tarayıcıya ekran yansıtma</p>
-
-        <!-- 1. ROL SEÇİM EKRANI -->
-        <div id="roleSelectView">
-            <div class="role-grid">
-                <button class="role-btn" onclick="startAsSender()">
-                    <span class="role-icon">📤</span>
-                    <span class="role-title">Ekran Paylaş</span>
-                    <span class="role-desc">Bu cihazın ekranını başka bir ekrana yansıt</span>
-                </button>
-                <button class="role-btn" onclick="startAsReceiver()">
-                    <span class="role-icon">📺</span>
-                    <span class="role-title">Ekranı Al (TV)</span>
-                    <span class="role-desc">Paylaşılan ekranı bu cihazda izle</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- 2. PAYLAŞAN EKRANI (SENDER) -->
-        <div id="senderView" class="panel">
-            <div class="status-badge">
-                <span class="dot"></span>
-                <span id="senderStatus">Bağlantı Kodu Hazır</span>
-            </div>
-
-            <div class="code-box">
-                <div class="code-label">Alıcı Cihaza Bu Kodu Girin</div>
-                <div class="code-value" id="generatedCode">----</div>
-                <div id="qrcode"></div>
-            </div>
-
-            <select id="qualityMode" class="quality-select">
-                <option value="smooth">⚡ Ultra Akıcı Mod (720p 60FPS - En Az Kasma)</option>
-                <option value="hd">💎 Yüksek Kalite Mod (1080p 30FPS)</option>
-            </select>
-
-            <button class="btn btn-primary" id="shareBtn" onclick="beginScreenCapture()">Ekranı Seç ve Yansıt</button>
-            <button class="btn btn-danger" id="stopBtn" style="display:none;" onclick="location.reload()">Yansıtmayı Durdur</button>
-            <button class="btn btn-ghost" onclick="location.reload()">← Geri Dön</button>
-        </div>
-
-        <!-- 3. PAYLAŞILAN EKRANI ALAN (RECEIVER / TV) -->
-        <div id="receiverView" class="panel">
-            <div class="status-badge">
-                <span class="dot"></span>
-                <span id="receiverStatus">Bağlantı Bekleniyor</span>
-            </div>
-
-            <p style="color: var(--muted); font-size: 14px; margin-top: 8px;">
-                Paylaşan cihazdaki 4 haneli kodu girin:
-            </p>
-
-            <input type="tel" maxlength="4" class="code-input" id="codeInput" placeholder="0000" autocomplete="off">
-
-            <button class="btn btn-primary" onclick="connectToSender()">Ekrana Bağlan</button>
-            <button class="btn btn-ghost" onclick="location.reload()">← Geri Dön</button>
-        </div>
+  <div class="app">
+    <div class="top">
+      <div class="brand">
+        <span class="dot" id="statusDot"></span>
+        <span>PulseCast</span>
+      </div>
+      <div class="status" id="statusText">Mod seçimi bekleniyor</div>
     </div>
 
-    <!-- CANLI EKRAN İZLEME ALANI -->
+    <!-- 1. MOD SEÇİMİ -->
+    <div id="roleSelect" class="grid-2">
+      <button class="choice" onclick="initSender()">
+        <h2>Paylaşan (Ekran Gönder)</h2>
+        <p>Kod üretir, ekranını seçer ve düşük gecikmeyle karşı tarafa yansıtır.</p>
+      </button>
+      <button class="choice" onclick="initReceiver()">
+        <h2>Paylaşılan (Ekran İzle)</h2>
+        <p>Paylaşan cihazdaki kodu girer ve yansıtılan ekranı akıcı şekilde görüntüler.</p>
+      </button>
+    </div>
+
+    <!-- 2. PAYLAŞAN PANEL -->
+    <div id="senderPanel" class="panel">
+      <div class="row" style="justify-content: space-between; margin-top: 0;">
+        <button class="ghost" onclick="resetApp()">← Geri</button>
+        <div class="row" style="margin-top: 0;">
+          <label for="fpsSelect" style="font-size:0.85rem; color:var(--muted);">Akıcılık Modu:</label>
+          <select id="fpsSelect">
+            <option value="24">24 FPS (Düşük Kasma - Önerilen)</option>
+            <option value="30">30 FPS (Akıcı)</option>
+            <option value="15">15 FPS (Zayıf Ağ / Minimum Kasma)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="code-box">
+        <div class="code-label">PAYLAŞIM KODUN</div>
+        <div class="code-value" id="myRoomCode">------</div>
+      </div>
+
+      <div class="row">
+        <button class="btn" id="shareBtn" onclick="startScreenShare()">Ekran Paylaşımını Başlat</button>
+        <button class="ghost" onclick="copyCode()">Kodu Kopyala</button>
+      </div>
+
+      <div class="stage">
+        <video id="localVideo" autoplay muted playsinline></video>
+        <div class="placeholder" id="senderPlaceholder">Ekran paylaşımını başlatınca önizleme burada görünür.</div>
+      </div>
+
+      <div class="meta">
+        <span id="senderPeerState">İzleyici bekleniyor...</span>
+        <span>Doğrudan P2P Bağlantı</span>
+      </div>
+    </div>
+
+    <!-- 3. PAYLAŞILAN PANEL -->
+    <div id="receiverPanel" class="panel">
+      <div class="row" style="justify-content: space-between; margin-top: 0;">
+        <button class="ghost" onclick="resetApp()">← Geri</button>
+        <button class="ghost" onclick="toggleFullscreen()">Tam Ekran</button>
+      </div>
+
+      <div class="row" style="margin-top: 16px;">
+        <input id="joinCodeInput" class="code-input" maxlength="6" placeholder="KOD GİR" />
+        <button class="btn" onclick="connectToSender()">Bağlan</button>
+      </div>
+
+      <div class="stage" id="remoteStage">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="placeholder" id="receiverPlaceholder">6 haneli kodu girip Bağlan'a bas.</div>
+      </div>
+
+      <div class="meta">
+        <span id="receiverState">Bağlantı yok</span>
+        <span id="statsText">Gecikme/Bitrate: --</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let peer = null;
+    let activeStream = null;
+    let currentCall = null;
+    let statsTimer = null;
+
+    function setStatus(text, color = '#f59e0b') {
+      document.getElementById('statusText').textContent = text;
+      const dot = document.getElementById('statusDot');
+      dot.style.background = color;
+      dot.style.boxShadow = `0 0 12px ${color}`;
+    }
+
+    function generateCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function showPanel(panelId) {
+      document.getElementById('roleSelect').style.display = 'none';
+      document.getElementById('senderPanel').classList.remove('active');
+      document.getElementById('receiverPanel').classList.remove('active');
+      if (panelId) document.getElementById(panelId).classList.add('active');
+    }
+
+    function resetApp() {
+      if (statsTimer) clearInterval(statsTimer);
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+      }
+      if (currentCall) {
+        currentCall.close();
+        currentCall = null;
+      }
+      if (peer) {
+        peer.destroy();
+        peer = null;
+      }
+      document.getElementById('localVideo').srcObject = null;
+      document.getElementById('remoteVideo').srcObject = null;
+      document.getElementById('senderPlaceholder').style.display = 'block';
+      document.getElementById('receiverPlaceholder').style.display = 'block';
+      document.getElementById('roleSelect').style.display = 'grid';
+      document.getElementById('senderPanel').classList.remove('active');
+      document.getElementById('receiverPanel').classList.remove('active');
+      setStatus('Mod seçimi bekleniyor', '#f59e0b');
+    }
+
+    // Düşük kasma için gönderici sender parametrelerini ayarlar
+    function tuneSenderForLowLatency(call) {
+      const pc = call.peerConnection;
+      if (!pc) return;
+      pc.getSenders().forEach(sender => {
+        if (sender.track && sender.track.kind === 'video') {
+          const params = sender.getParameters();
+          params.encodings = params.encodings && params.encodings.length ? params.encodings : [{}];
+          params.encodings[0].maxBitrate = 2200000; // ~2.2 Mbps dengeli akış
+          params.encodings[0].maxFramerate = Number(document.getElementById('fpsSelect').value) || 24;
+          params.degradationPreference = 'maintain-framerate'; // Kasma yerine kare hızını korur
+          sender.setParameters(params).catch(() => {});
+        }
+      });
+    }
+
+    function initSender() {
+      showPanel('senderPanel');
+      const code = generateCode();
+      document.getElementById('myRoomCode').textContent = code;
+      setStatus('Kod hazırlanıyor...', '#f59e0b');
+
+      peer = new Peer('pcast-' + code, { debug: 0 });
+
+      peer.on('open', () => {
+        setStatus('Kod hazır — Paylaşmaya başla', '#22c55e');
+      });
+
+      peer.on('call', (call) => {
+        if (!activeStream) {
+          call.close();
+          return;
+        }
+        currentCall = call;
+        call.answer(activeStream);
+        tuneSenderForLowLatency(call);
+        document.getElementById('senderPeerState').textContent = 'İzleyici bağlandı (Düşük kasma modu aktif)';
+        setStatus('Canlı yansıtılıyor', '#22c55e');
+
+        call.on('close', () => {
+          document.getElementById('senderPeerState').textContent = 'İzleyici ayrıldı';
+          setStatus('Kod hazır — İzleyici bekleniyor', '#22c55e');
+        });
+      });
+
+      peer.on('error', (err) => {
+        setStatus('Bağlantı hatası: ' + err.type, '#ef4444');
+      });
+    }
+
+    async function startScreenShare() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        alert('Bu tarayıcı ekran paylaşımını desteklemiyor.');
+        return;
+      }
+
+      const fps = Number(document.getElementById('fpsSelect').value) || 24;
+
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            frameRate: { ideal: fps, max: fps },
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 }
+          },
+          audio: false
+        });
+
+        activeStream = stream;
+        const localVideo = document.getElementById('localVideo');
+        localVideo.srcObject = stream;
+        document.getElementById('senderPlaceholder').style.display = 'none';
+        setStatus('Ekran yakalandı — Kodu gir ve bağlan', '#22c55e');
+
+        stream.getVideoTracks()[0].onended = () => {
+          setStatus('Ekran paylaşımı durduruldu', '#f59e0b');
+          document.getElementById('senderPlaceholder').style.display = 'block';
+        };
+
+        if (currentCall) {
+          tuneSenderForLowLatency(currentCall);
+        }
+      } catch (e) {
+        setStatus('Ekran paylaşımı iptal edildi', '#ef4444');
+      }
+    }
+
+    function copyCode() {
+      const code = document.getElementById('myRoomCode').textContent;
+      if (code && code !== '------') {
+        navigator.clipboard?.writeText(code);
+        setStatus('Kod kopyalandı: ' + code, '#22c55e');
+      }
+    }
+
+    function initReceiver() {
+      showPanel('receiverPanel');
+      setStatus('İzleme modu hazır', '#22c55e');
+
+      peer = new Peer(undefined, { debug: 0 });
+      peer.on('error', (err) => {
+        setStatus('Hata: ' + err.type, '#ef4444');
+        document.getElementById('receiverState').textContent = 'Kod bulunamadı veya bağlantı reddedildi';
+      });
+    }
+
+    function connectToSender() {
+      const raw = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      if (raw.length < 4) {
+        alert('Lütfen geçerli bir oda kodu gir.');
+        return;
+      }
+      if (!peer) initReceiver();
+
+      setStatus('Bağlanılıyor...', '#f59e0b');
+      document.getElementById('receiverState').textContent = 'Gönderici aranıyor...';
+
+      // PeerJS call başlatmak için dummy bir boş stream oluştur
+      const canvas = document.createElement('canvas');
+      canvas.width = 2;
+      canvas.height = 2;
+      const dummyStream = canvas.captureStream(1);
+
+      const call = peer.call('pcast-' + raw, dummyStream);
+      currentCall = call;
+
+      call.on('stream', (remoteStream) => {
+        const video = document.getElementById('remoteVideo');
+        video.srcObject = remoteStream;
+        document.getElementById('receiverPlaceholder').style.display = 'none';
+        setStatus('Ekran yansıtılıyor', '#22c55e');
+        document.getElementById('receiverState').textContent = 'Bağlı — Oda: ' + raw;
+        startStatsMonitor(call.peerConnection);
+      });
+
+      call.on('close', () => {
+        setStatus('Yayın sonlandı', '#f59e0b');
+        document.getElementById('receiverState').textContent = 'Bağlantı kapandı';
+      });
+    }
+
+    function startStatsMonitor(pc) {
+      if (statsTimer) clearInterval(statsTimer);
+      if (!pc) return;
+      let lastBytes = 0;
+      let lastTs = 0;
+
+      statsTimer = setInterval(async () => {
+        if (pc.connectionState !== 'connected') return;
+        const report = await pc.getStats();
+        report.forEach(stat => {
+          if (stat.type === 'inbound-rtp' && stat.kind === 'video') {
+            const now = stat.timestamp;
+            const bytes = stat.bytesReceived || 0;
+            let kbps = 0;
+            if (lastTs && now > lastTs) {
+              kbps = Math.round(((bytes - lastBytes) * 8) / (now - lastTs));
+            }
+            lastBytes = bytes;
+            lastTs = now;
+            const fps = stat.framesPerSecond ? Math.round(stat.framesPerSecond) : '--';
+            document.getElementById('statsText').textContent = `FPS: ${fps} | Hız: ${kbps} kbps`;
+          }
+        });
+      }, 1500);
+    }
+
+    function toggleFullscreen() {
+      const stage = document.getElementById('remoteStage');
+      if (!document.fullscreenElement) {
+        stage.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+  </script>
+</body>
+</html>
